@@ -58,6 +58,7 @@ Skriptit jakavat yhteisen globaalin näkyvyysalueen (top-level `const`/`let`/`fu
 - **Äänitysnappi reagoi `pointerup`-tapahtumaan** (pointer capturella). Kosketuksessa `pointerdown` ei anna sivulle käyttäjän lupaa, jolloin `AudioContext.resume()` jää roikkumaan ja sovellus jumiutuu.
 - **AudioContext luodaan uudelleen vasta, kun mikrofoni on auki** (`startRec`: `openMic()` → `closeAC()` → `ac()`). Muuten iOS:n äänisession vaihto jättää kontekstin mykäksi (ensimmäinen äänitys tallentui tyhjänä).
 - **Äänityksen jälkeen `releaseAudio()`**: `navigator.audioSession.type = 'auto'` ja kontekstin sulkeminen, jotta toisto noudattaa järjestelmän ulostulovalintaa (USB-laite kytkettynä). Älä aseta sessiota `playback`/`play-and-record`-tilaan ennen äänitystä – se mykisti USB-mikin.
+- **Peräkkäiset äänitykset:** `startRec` odottaa, kunnes edellisestä `releaseAudio()`-kutsusta on kulunut `SETTLE_MS`, koska USB-reitti asettuu hitaasti. `openMic` tarkistaa, että avattu raita on pyydetty laite (iOS voi antaa iPhonen oman mikin), ja yrittää kerran uudelleen. Vahtikoira (`watchCapture`/`healCapture`) avaa mykän mikin uudelleen kesken äänityksen.
 - Kaikilla iOS:n lupauksilla on aikaraja (`withTimeout`), jotta sovellus ei jää jumiin.
 - `MediaRecorder` tallentaa rinnalla varmuuskopiona; sitä käytetään, jos Web Audio -kaappaus jäi vajaaksi.
 - Puheentunnistus (litterointi) soittaa iOS:ssä järjestelmän äänimerkin alussa ja lopussa – sitä ei voi estää. Litterointi on oletuksena päällä (`kaiku.tx3`).

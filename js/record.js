@@ -21,24 +21,45 @@ function closeAC() {
   AC = null; workletP = null;
   try { old.onstatechange = null; const p = old.close(); if (p && p.catch) p.catch(() => { }); } catch (e) { }
 }
-function releaseAudio() { setSession('auto'); closeAC(); }
+// Milloin mikrofoni ja äänikonteksti viimeksi vapautettiin. iOS vaihtaa tämän jälkeen äänisessiota ja USB-laitteen
+// reittiä vielä hetken; heti perään avattu mikki voi jäädä mykäksi tai avautua iPhonen omaan mikkiin.
+let audioFreedAt = 0;
+const SETTLE_MS = 900;
+function releaseAudio() { setSession('auto'); closeAC(); audioFreedAt = performance.now(); }
 // Mikrofonin valinta: käyttäjän valitsema laite, muuten automaattisesti USB-/ulkoinen mikki ensin.
 const MIC_C = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 1 }, sampleRate: { ideal: 48000 }, sampleSize: { ideal: 24 } };
 async function micList() { try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'); } catch (e) { return []; } }
 const isExternal = d => !!d.label && !BUILTIN.test(d.label) && d.deviceId !== 'default' && d.deviceId !== 'communications';
+const trackDev = s => { try { const t = s.getAudioTracks()[0]; return { id: (t.getSettings() || {}).deviceId || '', label: t.label || '' }; } catch (e) { return { id: '', label: '' }; } };
+// Saatiinko juuri pyydetty laite? Jos selain ei kerro laitetta lainkaan, hyväksytään.
+function isOn(s, d) { const t = trackDev(s); if (!t.id && !t.label) return true; return (!!t.id && t.id === d.deviceId) || (!!t.label && t.label === d.label); }
 async function openMic() {
   const gum = id => withTimeout(navigator.mediaDevices.getUserMedia({ audio: Object.assign({}, MIC_C, id ? { deviceId: { exact: id } } : {}) }), 30000);
+  // Avaa laite ja varmista, että iOS antoi juuri sen (USB-reitin vaihtuessa se voi antaa iPhonen oman mikin).
+  const openOn = async d => {
+    for (let k = 0; k < 2; k++) {
+      const s = await gum(d.deviceId);
+      if (isOn(s, d)) return s;
+      s.getTracks().forEach(t => t.stop());
+      await sleep(500);
+    }
+    const e = new Error('väärä laite'); e.name = 'WrongDevice'; throw e;
+  };
   const pref = LS.get('kaiku.mic', '');
-  if (pref) { try { return await gum(pref); } catch (e) { if (e && e.name !== 'OverconstrainedError' && e.name !== 'NotFoundError') throw e; } }
-  let devs = await micList(), ext = devs.find(isExternal);
-  if (ext) { try { return await gum(ext.deviceId); } catch (e) { } }
-  const s = await gum(null);
+  let devs = await micList();
+  const prefDev = pref && (devs.find(d => d.deviceId === pref) || { deviceId: pref, label: '' });
+  if (prefDev) { try { return await openOn(prefDev); } catch (e) { if (e && !['OverconstrainedError', 'NotFoundError', 'WrongDevice'].includes(e.name)) throw e; } }
+  let ext = devs.find(isExternal);
+  if (ext) { try { return await openOn(ext); } catch (e) { if (e && e.name === 'NotAllowedError') throw e; } }
+  let s = await gum(null);
   if (!devs.some(d => d.label)) {
     // Lupa saatiin vasta nyt, joten laitteiden nimet näkyvät vasta tässä: vaihda USB-mikkiin, jos sellainen on.
     devs = await micList(); ext = devs.find(isExternal);
-    let curId = ''; try { curId = s.getAudioTracks()[0].getSettings().deviceId || ''; } catch (e) { }
-    if (ext && ext.deviceId !== curId) { try { const s2 = await gum(ext.deviceId); s.getTracks().forEach(t => t.stop()); return s2; } catch (e) { } }
+    if (ext && !isOn(s, ext)) { try { const s2 = await openOn(ext); s.getTracks().forEach(t => t.stop()); s = s2; } catch (e) { } }
   }
+  // Ulkoinen mikki on kytkettynä, mutta sitä ei saatu: kerro, mistä äänitetään.
+  const want = prefDev && prefDev.label ? prefDev : ext;
+  if (want && !isOn(s, want)) toast('Mikrofoni ' + (want.label || 'valittu') + ' ei vastannut – äänitetään: ' + (trackDev(s).label || 'oletusmikki'));
   return s;
 }
 async function micMenu(anchor) {
@@ -61,6 +82,9 @@ async function startRec() {
   if (S.recording || S.busy) return;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { micDialog(); return; }
   S.busy = true; S.starting = true; S.stopPending = false; document.body.classList.add('rec-arming');
+  // Edellinen äänitys päättyi juuri (esim. uusi osio heti perään): annetaan iOS:n USB-reitin asettua ensin.
+  const settle = SETTLE_MS - (performance.now() - audioFreedAt);
+  if (audioFreedAt && settle > 0) await sleep(settle);
   txStart();
   let stream;
   try {
