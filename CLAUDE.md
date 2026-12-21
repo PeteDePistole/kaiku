@@ -1,6 +1,6 @@
 # Kaiku – ohjeet Claude Codelle
 
-Kaiku on selaimessa toimiva äänipäiväkirja ja podcast-äänitin, jota käytetään pääasiassa iPhonella ja iPadilla Safarissa. Sovellus julkaistaan GitHub Pagesissa (repo `PeteDePistole/petedepistole.github.io`, osoite https://petedepistole.github.io/). Käyttöliittymän kieli on suomi.
+Kaiku on selaimessa toimiva äänipäiväkirja ja podcast-äänitin, jota käytetään pääasiassa iPhonella ja iPadilla Safarissa. Sovellus julkaistaan GitHub Pagesissa (repo `PeteDePistole/kaiku`, osoite https://petedepistole.github.io/kaiku/). Käyttöliittymän kieli on suomi.
 
 ## Periaatteet
 
@@ -78,4 +78,4 @@ Testi käyttää Chromiumin testimikrofonia, joten iOS-käytös pitää aina var
 
 ## Julkaisu
 
-Projektikansio on GitHub Pages -repo `PeteDePistole/petedepistole.github.io` (haara `main`, juurikansio). Julkaisu: commit + `git push`; sivusto päivittyy noin minuutissa. Commit-viestit suomeksi. Älä julkaise ilman käyttäjän lupaa.
+Projektikansio on GitHub Pages -repo `PeteDePistole/kaiku` (haara `main`, juurikansio; osoite https://petedepistole.github.io/kaiku/). Käytä sovelluksessa vain suhteellisia polkuja (ei alkuvinoviivaa), koska sivusto on alikansiossa. Julkaisu: commit + `git push`; sivusto päivittyy noin minuutissa. Commit-viestit suomeksi. Älä julkaise ilman käyttäjän lupaa.

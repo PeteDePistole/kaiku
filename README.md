@@ -2,7 +2,7 @@
 
 Äänipäiväkirja ja podcast-äänitin selaimeen, tehty erityisesti iPhonelle ja iPadille.
 
-**Sovellus:** https://petedepistole.github.io/
+**Sovellus:** https://petedepistole.github.io/kaiku/
 
 ## Ominaisuudet
 
