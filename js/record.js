@@ -31,35 +31,42 @@ const MIC_C = { echoCancellation: false, noiseSuppression: false, autoGainContro
 async function micList() { try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'); } catch (e) { return []; } }
 const isExternal = d => !!d.label && !BUILTIN.test(d.label) && d.deviceId !== 'default' && d.deviceId !== 'communications';
 const trackDev = s => { try { const t = s.getAudioTracks()[0]; return { id: (t.getSettings() || {}).deviceId || '', label: t.label || '' }; } catch (e) { return { id: '', label: '' }; } };
-// Saatiinko juuri pyydetty laite? Jos selain ei kerro laitetta lainkaan, hyväksytään.
-function isOn(s, d) { const t = trackDev(s); if (!t.id && !t.label) return true; return (!!t.id && t.id === d.deviceId) || (!!t.label && t.label === d.label); }
+// Avautuiko väärä laite? Vain varma tieto ratkaisee: raidan tunniste tai nimi vastaa jotakin
+// toista listan mikkiä eikä pyydettyä. iOS ei aina kerro raidan laitetta samoin kuin laitelistassa,
+// joten tuntematon tai puuttuva tieto tulkitaan oikeaksi laitteeksi.
+const sameDev = (t, d) => (!!t.id && t.id === d.deviceId) || (!!t.label && t.label === d.label);
+function onOther(s, d, devs) {
+  const t = trackDev(s);
+  if (sameDev(t, d)) return false;
+  return devs.some(o => o.deviceId !== d.deviceId && o.deviceId !== 'default' && o.deviceId !== 'communications' && sameDev(t, o));
+}
 async function openMic() {
   const gum = id => withTimeout(navigator.mediaDevices.getUserMedia({ audio: Object.assign({}, MIC_C, id ? { deviceId: { exact: id } } : {}) }), 30000);
-  // Avaa laite ja varmista, että iOS antoi juuri sen (USB-reitin vaihtuessa se voi antaa iPhonen oman mikin).
-  const openOn = async d => {
-    for (let k = 0; k < 2; k++) {
-      const s = await gum(d.deviceId);
-      if (isOn(s, d)) return s;
-      s.getTracks().forEach(t => t.stop());
-      await sleep(500);
-    }
-    const e = new Error('väärä laite'); e.name = 'WrongDevice'; throw e;
+  // Avaa laite. Jos iOS antoi selvästi toisen mikin (USB-reitti ei vielä valmis), yritä kerran uudelleen.
+  // Toisenkin yrityksen tulos käytetään joka tapauksessa – se on paras saatavilla oleva.
+  const openOn = async (d, devs) => {
+    let s = await gum(d.deviceId);
+    if (!onOther(s, d, devs)) return s;
+    s.getTracks().forEach(t => t.stop());
+    await sleep(600);
+    s = await gum(d.deviceId);
+    if (onOther(s, d, devs)) toast('Mikrofoni ' + (d.label || 'valittu') + ' ei vastannut – äänitetään: ' + (trackDev(s).label || 'oletusmikki'));
+    return s;
   };
   const pref = LS.get('kaiku.mic', '');
   let devs = await micList();
-  const prefDev = pref && (devs.find(d => d.deviceId === pref) || { deviceId: pref, label: '' });
-  if (prefDev) { try { return await openOn(prefDev); } catch (e) { if (e && !['OverconstrainedError', 'NotFoundError', 'WrongDevice'].includes(e.name)) throw e; } }
+  if (pref) {
+    const prefDev = devs.find(d => d.deviceId === pref) || { deviceId: pref, label: '' };
+    try { return await openOn(prefDev, devs); } catch (e) { if (e && e.name !== 'OverconstrainedError' && e.name !== 'NotFoundError') throw e; }
+  }
   let ext = devs.find(isExternal);
-  if (ext) { try { return await openOn(ext); } catch (e) { if (e && e.name === 'NotAllowedError') throw e; } }
-  let s = await gum(null);
+  if (ext) { try { return await openOn(ext, devs); } catch (e) { if (e && e.name === 'NotAllowedError') throw e; } }
+  const s = await gum(null);
   if (!devs.some(d => d.label)) {
     // Lupa saatiin vasta nyt, joten laitteiden nimet näkyvät vasta tässä: vaihda USB-mikkiin, jos sellainen on.
     devs = await micList(); ext = devs.find(isExternal);
-    if (ext && !isOn(s, ext)) { try { const s2 = await openOn(ext); s.getTracks().forEach(t => t.stop()); s = s2; } catch (e) { } }
+    if (ext && !sameDev(trackDev(s), ext)) { try { const s2 = await openOn(ext, devs); s.getTracks().forEach(t => t.stop()); return s2; } catch (e) { } }
   }
-  // Ulkoinen mikki on kytkettynä, mutta sitä ei saatu: kerro, mistä äänitetään.
-  const want = prefDev && prefDev.label ? prefDev : ext;
-  if (want && !isOn(s, want)) toast('Mikrofoni ' + (want.label || 'valittu') + ' ei vastannut – äänitetään: ' + (trackDev(s).label || 'oletusmikki'));
   return s;
 }
 async function micMenu(anchor) {
