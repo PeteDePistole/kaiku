@@ -15,7 +15,6 @@ function frame() {
     if (frameN % 30 === 0) { renderRail(); renderSecHead(); }
   }
   drawWave();
-  txTick();
   if (!S.recording || frameN % 6 === 0) drawOverview();
   renderClock();
   if (keep) requestAnimationFrame(frame); else { rafOn = false; renderTransport(); renderTools(); }
@@ -64,14 +63,13 @@ function bindStatic() {
   sn.onkeydown = e => { if (e.key === 'Enter') sn.blur(); if (e.key === 'Escape') { sn.value = cur().name; sn.blur(); } };
   document.addEventListener('keydown', e => {
     if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable="true"]')) return;
-    if (TXS.open && e.key === 'Escape' && !$('.scrim') && !libEl) { toggleTx(false); return; }
     if ($('.scrim') || libEl) { if (e.key === 'Escape') { const s = $('.scrim'); if (s) s.click(); else closeLibrary(); } return; }
     const mod = e.metaKey || e.ctrlKey;
     if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
     else if (e.key === ' ') { e.preventDefault(); togglePlay(); }
     else if (e.key.toLowerCase() === 'r' && !mod) { e.preventDefault(); S.recording ? stopRec() : startRec(); }
     else if ((e.key === 'Backspace' || e.key === 'Delete') && S.sel) { e.preventDefault(); deleteSel(); }
-    else if (e.key === 'Escape') { if (S.nr) closeNoise(); else if (S.sil) closeSilence(); else if (S.sel) { S.sel = null; renderTools(); drawWave(); } }
+    else if (e.key === 'Escape') { if (S.sil) closeSilence(); else if (S.sel) { S.sel = null; renderTools(); drawWave(); } }
     else if (e.key === 'ArrowLeft') skip(-5); else if (e.key === 'ArrowRight') skip(5);
   });
   const ro = new ResizeObserver(() => { DPR = Math.min(window.devicePixelRatio || 1, 3); hatch = null; const a = sizeCanvas($('#wC')), b = sizeCanvas($('#ovC')); WC.key = ''; if (a || b) drawAll(); });
@@ -85,6 +83,7 @@ function bindStatic() {
   document.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) e.preventDefault(); }, { passive: false });
   document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '0', '_'].includes(e.key)) e.preventDefault(); }, true);
   setupGestures();
+  bindMonitor();
 }
 async function boot() {
   bindStatic(); ac();

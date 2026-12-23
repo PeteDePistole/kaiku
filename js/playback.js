@@ -60,6 +60,8 @@ function mixBlock(T, s0, n, L, R, gain) {
 const Player = {
   nodes: [], playing: false, t0: 0, s0: 0, sched: 0, end: 0, timer: null, onEnd: null,
   start(fromS, toS, onEnd) {
+    // Tasomittarin mikki pois: toisto kulkee järjestelmän valitsemaan ulostuloon.
+    monStop();
     const A = ac(); A.resume && A.resume().catch(() => { });
     this.stop(true);
     const T = timeline(); if (!T.total) return;
@@ -92,6 +94,6 @@ const Player = {
     clearInterval(this.timer); this.timer = null;
     this.nodes.forEach(n => { try { n.stop(); } catch (e) { } }); this.nodes = [];
     const was = this.playing; this.playing = false;
-    if (was && !silent) renderTransport();
+    if (was && !silent) { renderTransport(); monSoon(); }
   },
 };

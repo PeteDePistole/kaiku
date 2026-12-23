@@ -45,7 +45,7 @@ async function mrOpen(deviceId) {
 }
 async function openMusicRec() {
   if (S.recording || S.busy) return;
-  Player.stop(); renderTransport();
+  Player.stop(); monStop(); renderTransport();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { micDialog(); return; }
   const A = ac(); if (A.resume) A.resume().catch(() => { });
   const sc = el('div', 'scrim'), sh = el('div', 'sheet'); sh.setAttribute('role', 'dialog'); sc.appendChild(sh); document.body.appendChild(sc);
@@ -58,7 +58,7 @@ async function openMusicRec() {
     <div class="acts"><button class="btn ghost" id="mrCancel">Peru</button><button class="btn primary" id="mrGo">${icon('plug', 18)}<span>Aloita äänitys</span></button></div>`;
   let raf = 0, closed = false, busy = false;
   const sel = $('#mrDev', sh), info = $('#mrInfo', sh), go = $('#mrGo', sh);
-  const close = () => { if (closed) return; closed = true; cancelAnimationFrame(raf); mrTeardown(); sc.remove(); try { navigator.mediaDevices.ondevicechange = null; } catch (e) { } };
+  const close = () => { if (closed) return; closed = true; cancelAnimationFrame(raf); mrTeardown(); sc.remove(); try { navigator.mediaDevices.ondevicechange = null; } catch (e) { } monSoon(); };
   sc.onclick = e => { if (e.target === sc && !MR.rec) close(); };
   $('#mrCancel', sh).onclick = close;
   const describe = () => {

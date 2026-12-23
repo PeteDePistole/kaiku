@@ -22,7 +22,7 @@ function zoomAt(f, tc) {
 /* =========================================================
    Käyttöliittymä
    ========================================================= */
-function renderAll() { if (!S.entry) return; renderRail(); renderSecHead(); renderTools(); renderTransport(); renderTop(); renderZoom(); drawAll(); renderTx(); }
+function renderAll() { if (!S.entry) return; renderRail(); renderSecHead(); renderTools(); renderTransport(); renderTop(); renderZoom(); drawAll(); }
 function renderTop() {
   $('#bUndo').disabled = !S.hist.past.length || S.recording;
   $('#bRedo').disabled = !S.hist.future.length || S.recording;
@@ -100,8 +100,8 @@ function renderTools() {
     $('#tClr').onclick = () => { S.sel = null; renderTools(); drawWave(); };
   } else {
     const canSplit = local > 0.15 && local < D - 0.15;
-    t.innerHTML = '<div class="tgrid">' + tb('silence', 'Poista tauot', 'tSil', '', D <= 0) + tb('denoise', 'Poista kohina', 'tNr', '', D <= 0) + tb('split', 'Jaa tästä', 'tSplit', '', !canSplit) + tb('spark', 'Teksti/AI', 'bTx', TXS.open ? 'on' : '') + '</div>';
-    $('#tSil').onclick = openSilence; $('#tNr').onclick = openNoise; $('#bTx').onclick = () => toggleTx(); $('#tSplit').onclick = splitAt;
+    t.innerHTML = '<div class="tgrid">' + tb('silence', 'Poista tauot', 'tSil', '', D <= 0) + tb('split', 'Jaa tästä', 'tSplit', '', !canSplit) + '</div>';
+    $('#tSil').onclick = openSilence; $('#tSplit').onclick = splitAt;
   }
 }
 function renderSilence(t) {
@@ -131,18 +131,38 @@ function renderTransport() {
   $('#meter').hidden = !S.recording;
   renderClock();
 }
+// Kellon alla: mikrofoni, jolla äänitetään tai äänitettäisiin.
+function micLine() {
+  if (S.recording) return { t: REC.label || 'Mikrofoni', c: '' };
+  if (MON.an) {
+    const b = $('#bMic'), mute = b && b.classList.contains('mute');
+    return { t: (MON.label || 'Mikrofoni') + (mute ? ' · ei ääntä' : ''), c: mute ? 'mute' : (b && b.classList.contains('sig') ? 'sig' : '') };
+  }
+  const pref = LS.get('kaiku.mic', '');
+  if (pref) return { t: LS.get('kaiku.micName', '') || 'Valittu mikrofoni', c: '' };
+  const last = LS.get('kaiku.lastMic', '');
+  return { t: 'Automaattinen' + (last ? ' · ' + last : ' (USB-mikki ensin)'), c: '' };
+}
+let micLineKey = '';
+function renderMicLine() {
+  const m = $('#cM'); if (!m) return;
+  const L = micLine(), k = L.t + '|' + L.c; if (k === micLineKey) return; micLineKey = k;
+  m.className = 's mic' + (L.c ? ' ' + L.c : '');
+  m.innerHTML = icon('mic', 13) + '<span>' + esc(L.t) + '</span>'; m.title = L.t;
+}
 function renderClock() {
   const t = S.recording ? (REC.dead ? (performance.now() - REC.t0) / 1000 : REC.len / SR) : S.pos, s = fmt(t, true), i = s.lastIndexOf(',');
   $('#cT').innerHTML = esc(s.slice(0, i)) + '<small>' + esc(s.slice(i)) + '</small>';
   if (S.recording) {
     const sec = S.entry.sections.find(x => x.id === REC.secId);
     const inf = REC.info || {}, raw = !(inf.echoCancellation || inf.noiseSuppression || inf.autoGainControl);
-    $('#cS').textContent = 'Äänitetään · ' + (sec ? sec.name : '') + ' · ' + (REC.label ? REC.label + ' · ' : '') + String(Math.round(SR / 100) / 10).replace('.', ',') + ' kHz · 32-bit · ' + (raw ? 'raaka ääni' : 'käsitelty');
+    $('#cS').textContent = 'Äänitetään · ' + (sec ? sec.name : '') + ' · ' + String(Math.round(SR / 100) / 10).replace('.', ',') + ' kHz · 32-bit · ' + (raw ? 'raaka ääni' : 'käsitelty');
     $('#meterI').style.width = clamp((lin2db(REC.level) + 54) / 54, 0, 1) * 100 + '%';
   } else {
     const T = epDur(), sec = cur();
     $('#cS').textContent = T > 0 ? `/ ${fmt(T)} · ${sec.name}` : '';
   }
+  renderMicLine();
 }
 
 /* ---- toiminnot ---- */

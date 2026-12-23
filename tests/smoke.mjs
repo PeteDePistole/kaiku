@@ -50,10 +50,9 @@ try {
   check(items[0] && items[0].startsWith('Automaattinen'), 'valikossa automaattinen + ' + (items.length - 1) + ' mikkiä');
   await p.keyboard.press('Escape'); await p.mouse.click(5, 5);
 
-  console.log('Kohinanpoisto ja vienti');
+  console.log('Vienti');
   await p.click('#secList li:first-child .go'); await p.waitForTimeout(300);
-  await p.click('#tNr'); await p.click('#nApply'); await p.waitForTimeout(3000);
-  check((await p.textContent('.toast').catch(() => '')).includes('Kohina poistettu'), 'kohina poistettu');
+  check(!(await p.$('#tNr')) && !(await p.$('#bTx')), 'kohinanpoisto ja Teksti/AI poistettu');
   await p.click('#bExport'); await p.waitForTimeout(800);
   check((await p.getAttribute('.choice.on', 'data-f')) === 'wav', 'vienti oletuksena WAV');
   check(p.errors.length === 0, 'ei JavaScript-virheitä: ' + JSON.stringify(p.errors));

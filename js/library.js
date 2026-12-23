@@ -18,7 +18,7 @@ function showLoading(msg) {
   l.textContent = msg;
 }
 async function openEntry(id) {
-  Player.stop(); S.sil = null; TXS.edit = false;
+  Player.stop(); S.sil = null;
   const e = S.entries.find(x => x.id === id); if (!e) return;
   S.entry = e; S.hist = { past: [], future: [] }; S.sel = null; S.pos = 0;
   const need = new Set(); e.sections.forEach(s => s.clips.forEach(c => need.add(c.src)));

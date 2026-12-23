@@ -5,8 +5,8 @@ Kaiku on selaimessa toimiva äänipäiväkirja ja podcast-äänitin, jota käyte
 ## Periaatteet
 
 - **Ei build-vaihetta.** Pelkkää HTML:ää, CSS:ää ja tavallista JavaScriptiä. Ei npm-riippuvuuksia sovelluksessa (Playwright on vain testeille). Ei frameworkeja.
-- **Kaikki data pysyy laitteella** (IndexedDB + localStorage). Ulkoiset kutsut vain: Google Fonts, mp4-muxer CDN:stä M4A-vientiin ja Anthropic API, kun käyttäjä painaa tekoälynappia omalla avaimellaan.
-- **Suomenkieliset tekstit ja kommentit.** Termit: *äänitys* (ei "nauhoitus" uusissa teksteissä), *osio*, *taustamusiikki*, *litterointi*, *Teksti/AI*. Sinuttelu.
+- **Kaikki data pysyy laitteella** (IndexedDB + localStorage). Ulkoiset kutsut vain: Google Fonts, mp4-muxer CDN:stä M4A-vientiin.
+- **Suomenkieliset tekstit ja kommentit.** Termit: *äänitys* (ei "nauhoitus" uusissa teksteissä), *osio*, *taustamusiikki*. Sinuttelu.
 - Ulkoasu: tumma teema, CSS-muuttujat `:root`issa (`--accent` kulta, `--rec` punainen, `--music` vihreä). Otsikot Cormorant Garamond.
 
 ## Rakenne
@@ -22,7 +22,7 @@ Skriptit jakavat yhteisen globaalin näkyvyysalueen (top-level `const`/`let`/`fu
 
 | Tiedosto | Sisältö |
 |---|---|
-| `util.js` | apufunktiot (`$`, `el`, `fmt`, `clamp`…), ikonit `IC` / `icon()` |
+| `util.js` | apufunktiot (`$`, `el`, `fmt`, `clamp`…), asetukset `LS` (localStorage), ikonit `IC` / `icon()` |
 | `storage.js` | IndexedDB-kääre `DB` (storet: entries, sources, chunks) |
 | `state.js` | sovelluksen tila `S` |
 | `audio.js` | `AudioContext` (`ac()`), äänilähteet `SRC`, musiikit `MUS`, analyysi, PCM-tallennus paloina |
@@ -32,13 +32,12 @@ Skriptit jakavat yhteisen globaalin näkyvyysalueen (top-level `const`/`let`/`fu
 | `playback.js` | miksaus (`mixBlock`, sama polku toistolle ja viennille) ja `Player` |
 | `record.js` | äänitys (`startRec`/`stopRec`), mikrofonin valinta (`openMic`, `micMenu`), iOS-äänisessio |
 | `music-record.js` | taustamusiikin äänitys ulkoisesta laitteesta (USB-C / 3,5 mm) |
+| `mic-monitor.js` | mikkinapin tasomittari levossa (`MON`): `monStart`/`monStop`, `monTake` antaa auki olevan mikin äänitykselle |
 | `import-export.js` | äänitteen ja kappaleen tuonti, WAV/M4A-vienti, `deliver()` |
 | `ui.js` | renderöinti (`renderAll` ja osat), työkalurivi, osiotoiminnot |
-| `denoise.js` | kohinanpoisto (FFT, spektrinen portitus, luo uuden lähteen) |
 | `ui-actions.js` | taukojen poisto, toisto, `follow()` |
 | `library.js` | Äänitykset-näkymä, nauhoitusten luonti/avaus/poisto, roskien keruu, palautus |
 | `export-dialog.js` | vientiikkuna |
-| `transcript-ai.js` | litterointi (Web Speech API äänittäessä), Teksti/AI-paneeli, Anthropic-kutsut |
 | `dialogs.js` | `dialog()`, `micDialog()`, `menu()`, `toast()` |
 | `draw.js` | canvas-piirto: aaltomuoto, musiikkiraita (1/3 korkeudesta), yleisnäkymä |
 | `gestures.js` | napautus, valinta, nipistyszoomi, yleisnäkymän selaus |
@@ -46,11 +45,9 @@ Skriptit jakavat yhteisen globaalin näkyvyysalueen (top-level `const`/`let`/`fu
 
 ## Tietomalli
 
-- Nauhoitus (`entry`): `{ id, title, created, updated, normalize, sections[], music, trans?, ai? }`.
-- Osio: `{ id, name, hue, clips: [{ src, in, out }] }` – leikkeet viittaavat äänilähteeseen sekunteina. Muokkaus ei koskaan muuta ääntä, vaan leikkeitä (paitsi kohinanpoisto, joka luo uuden lähteen).
+- Nauhoitus (`entry`): `{ id, title, created, updated, normalize, sections[], music }`.
+- Osio: `{ id, name, hue, clips: [{ src, in, out }] }` – leikkeet viittaavat äänilähteeseen sekunteina. Muokkaus ei koskaan muuta ääntä, vaan leikkeitä.
 - Äänilähteet tallennetaan IndexedDB:hen 4 s paloina (`chunks`), metatieto `sources`-storeen.
-- `trans[srcId]` = litterointilauseet `{ a, b, text }` lähteen ajassa; osion teksti johdetaan leikkeistä (`secText`).
-- `ai.summary` / `ai.comment` = tekoälyn tulokset.
 - Kaikki muutokset, jotka pitää voida kumota, tehdään `edit(() => { ... })`-kutsun sisällä. `S.ver` kasvaa jokaisesta muutoksesta ja mitätöi `memo()`-välimuistit.
 
 ## iOS-opit (älä riko näitä)
@@ -60,8 +57,8 @@ Skriptit jakavat yhteisen globaalin näkyvyysalueen (top-level `const`/`let`/`fu
 - **Äänityksen jälkeen `releaseAudio()`**: `navigator.audioSession.type = 'auto'` ja kontekstin sulkeminen, jotta toisto noudattaa järjestelmän ulostulovalintaa (USB-laite kytkettynä). Älä aseta sessiota `playback`/`play-and-record`-tilaan ennen äänitystä – se mykisti USB-mikin.
 - **Peräkkäiset äänitykset:** `startRec` odottaa, kunnes edellisestä `releaseAudio()`-kutsusta on kulunut `SETTLE_MS`, koska USB-reitti asettuu hitaasti. `openMic` tarkistaa, että avattu raita on pyydetty laite (iOS voi antaa iPhonen oman mikin), ja yrittää kerran uudelleen. Vahtikoira (`watchCapture`/`healCapture`) avaa mykän mikin uudelleen kesken äänityksen.
 - Kaikilla iOS:n lupauksilla on aikaraja (`withTimeout`), jotta sovellus ei jää jumiin.
+- **Tasomittari levossa** (`mic-monitor.js`) pitää mikin auki äänitysten välillä. Äänitys ottaa saman auki olevan mikin (`monTake`), jos siitä on juuri tullut ääntä; muuten mikki avataan normaalisti. Toisto (`Player.start`) ja musiikin äänitys sulkevat mittarin mikin ja vapauttavat äänen ensin (`monStop` → `releaseAudio`). Mikki avataan vain, kun lupa on jo saatu.
 - `MediaRecorder` tallentaa rinnalla varmuuskopiona; sitä käytetään, jos Web Audio -kaappaus jäi vajaaksi.
-- Puheentunnistus (litterointi) soittaa iOS:ssä järjestelmän äänimerkin alussa ja lopussa – sitä ei voi estää. Litterointi on oletuksena päällä (`kaiku.tx3`).
 - Mikrofoni ei toimi claude.ai:n artefaktikehyksessä; vain omassa https-osoitteessa.
 - `AudioContext` pyydetään aina samalla näytteenottotaajuudella (`SR`), koska tallennetut lähteet olettavat sen.
 
@@ -70,7 +67,7 @@ Skriptit jakavat yhteisen globaalin näkyvyysalueen (top-level `const`/`let`/`fu
 ```
 npm install
 npx playwright install chromium
-npm test          # savutesti: äänitys (hiiri + kosketus), toisto, mikin valinta, kohinanpoisto, vienti
+npm test          # savutesti: äänitys (hiiri + kosketus), toisto, mikin valinta, vienti
 npm run check     # JavaScriptin syntaksitarkistus
 npm start         # paikallinen palvelin http://localhost:8080
 ```

@@ -40,7 +40,7 @@ function onOther(s, d, devs) {
   if (sameDev(t, d)) return false;
   return devs.some(o => o.deviceId !== d.deviceId && o.deviceId !== 'default' && o.deviceId !== 'communications' && sameDev(t, o));
 }
-async function openMic() {
+async function openMic(quiet) {
   const gum = id => withTimeout(navigator.mediaDevices.getUserMedia({ audio: Object.assign({}, MIC_C, id ? { deviceId: { exact: id } } : {}) }), 30000);
   // Avaa laite. Jos iOS antoi selvästi toisen mikin (USB-reitti ei vielä valmis), yritä kerran uudelleen.
   // Toisenkin yrityksen tulos käytetään joka tapauksessa – se on paras saatavilla oleva.
@@ -50,7 +50,7 @@ async function openMic() {
     s.getTracks().forEach(t => t.stop());
     await sleep(600);
     s = await gum(d.deviceId);
-    if (onOther(s, d, devs)) toast('Mikrofoni ' + (d.label || 'valittu') + ' ei vastannut – äänitetään: ' + (trackDev(s).label || 'oletusmikki'));
+    if (onOther(s, d, devs) && !quiet) toast('Mikrofoni ' + (d.label || 'valittu') + ' ei vastannut – äänitetään: ' + (trackDev(s).label || 'oletusmikki'));
     return s;
   };
   const pref = LS.get('kaiku.mic', '');
@@ -74,13 +74,14 @@ async function micMenu(anchor) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { micDialog(); return; }
   let devs = await micList();
   if (!devs.some(d => d.label)) {
-    try { const s = await withTimeout(navigator.mediaDevices.getUserMedia({ audio: true }), 30000); s.getTracks().forEach(t => t.stop()); releaseAudio(); devs = await micList(); }
+    try { monStop(); const s = await withTimeout(navigator.mediaDevices.getUserMedia({ audio: true }), 30000); s.getTracks().forEach(t => t.stop()); releaseAudio(); MON.allowed = true; devs = await micList(); monSoon(); }
     catch (e) { micDialog(e); return; }
   }
   const pref = LS.get('kaiku.mic', ''), list = devs.filter(d => d.deviceId !== 'default' && d.deviceId !== 'communications');
   const auto = !pref || !list.some(d => d.deviceId === pref);
-  const items = [{ icon: auto ? 'check' : 'mic', label: 'Automaattinen (USB-mikki ensin)', fn: () => { LS.set('kaiku.mic', ''); toast('Mikrofoni: automaattinen'); } }];
-  list.forEach((d, i) => items.push({ icon: !auto && d.deviceId === pref ? 'check' : 'mic', label: d.label || ('Mikrofoni ' + (i + 1)), fn: () => { LS.set('kaiku.mic', d.deviceId); toast('Mikrofoni: ' + (d.label || 'valittu')); } }));
+  const items = [{ icon: auto ? 'check' : 'mic', label: 'Automaattinen (USB-mikki ensin)', fn: () => { LS.set('kaiku.mic', ''); LS.set('kaiku.micName', ''); toast('Mikrofoni: automaattinen'); monRestart(); } }];
+  list.forEach((d, i) => items.push({ icon: !auto && d.deviceId === pref ? 'check' : 'mic', label: d.label || ('Mikrofoni ' + (i + 1)), fn: () => { LS.set('kaiku.mic', d.deviceId); LS.set('kaiku.micName', d.label || ''); toast('Mikrofoni: ' + (d.label || 'valittu')); monRestart(); } }));
+  items.push({ icon: monPref() ? 'check' : 'mic', label: 'Näytä mikin taso napissa', fn: monToggle });
   menu(anchor, items);
 }
 function isFramed() { try { return window.self !== window.top; } catch (e) { return true; } }
@@ -89,15 +90,18 @@ async function startRec() {
   if (S.recording || S.busy) return;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { micDialog(); return; }
   S.busy = true; S.starting = true; S.stopPending = false; document.body.classList.add('rec-arming');
-  // Edellinen äänitys päättyi juuri (esim. uusi osio heti perään): annetaan iOS:n USB-reitin asettua ensin.
-  const settle = SETTLE_MS - (performance.now() - audioFreedAt);
-  if (audioFreedAt && settle > 0) await sleep(settle);
-  txStart();
-  let stream;
+  // Tasomittarin auki oleva mikki käytetään suoraan, jos siitä tulee ääntä: ei uutta avausta eikä äänisession vaihtoa.
+  let stream = monTake();
   try {
-    // Paras laatu: ei kaiunpoistoa, kohinanvaimennusta eikä automaattista tasonsäätöä (ne käsittelevät ja kaventavat ääntä).
-    stream = await openMic();
-  } catch (e) { S.busy = false; S.starting = false; S.stopPending = false; document.body.classList.remove('rec-arming'); txStop(true); micDialog(e); return; }
+    if (!stream) {
+      // Edellinen äänitys päättyi juuri (esim. uusi osio heti perään): annetaan iOS:n USB-reitin asettua ensin.
+      const settle = SETTLE_MS - (performance.now() - audioFreedAt);
+      if (audioFreedAt && settle > 0) await sleep(settle);
+      // Paras laatu: ei kaiunpoistoa, kohinanvaimennusta eikä automaattista tasonsäätöä (ne käsittelevät ja kaventavat ääntä).
+      stream = await openMic();
+    }
+    MON.allowed = true;
+  } catch (e) { S.busy = false; S.starting = false; S.stopPending = false; document.body.classList.remove('rec-arming'); micDialog(e); return; }
   // Äänikonteksti luodaan vasta, kun mikrofoni on auki: iOS vaihtaa silloin äänisession (ja USB-mikin reitin),
   // ja sitä ennen luotu konteksti voi jäädä mykkänä. Tämä aiheutti tyhjän ensimmäisen äänityksen.
   // Aikarajat: iOS voi jättää lupaukset ikuisesti kesken, jolloin sovellus jäisi jumiin.
@@ -114,8 +118,7 @@ async function startRec() {
     t0: performance.now(), mrParts: [], mr: null,
     info: (() => { try { return stream.getAudioTracks()[0].getSettings() || {}; } catch (e) { return {}; } })(),
   });
-  txBind(id);
-  REC.label = trackLabel(stream);
+  REC.label = trackLabel(stream); if (REC.label) LS.set('kaiku.lastMic', REC.label);
   startBackupRec(REC);
   const src = { id, len: 0, data: null, sc: 1, peaks: REC.gP.a, rms: REC.gR.a, nb: 0, live: true };
   SRC.set(id, src); REC.src = src;
@@ -205,8 +208,6 @@ async function healCapture(why) {
   const r = REC, id = r.id;
   r.healing = true; r.heals = (r.heals || 0) + 1;
   console.warn('Kaiku: mikrofonin syöte puuttuu (' + why + '), avataan uudelleen · yritys ' + r.heals);
-  // Toisella yrityksellä puheentunnistus pois: iOS:ssä se kilpailee samasta mikrofonista.
-  if (r.heals === 2 && TXR && !TXR.stopped) { txStop(true); toast('Litterointi pois päältä tässä äänityksessä, jotta mikrofoni saatiin toimimaan'); }
   const alive = () => S.recording && !r.stopping && REC.id === id;
   try {
     detachCapture(r);
@@ -262,7 +263,6 @@ async function stopRec() {
   const r = REC; if (!S.recording || r.stopping) return;
   // 1) Pysäytä heti: painallus näkyy välittömästi, mikrofoni sammuu ja uusia näytteitä ei enää oteta.
   r.stopping = true;
-  txStop();
   const wall = (performance.now() - r.t0) / 1000;
   S.recording = false; S.busy = true;
   document.body.classList.remove('recording');
@@ -304,11 +304,11 @@ async function stopRec() {
     } catch (e) { console.warn('varatallenne', e); }
   }
   clearTimeout(slow); showLoading(false); S.busy = false;
+  monSoon();
   const sec = S.entry.sections.find(x => x.id === r.secId);
   // Hylätään myös äänitys, jossa ei ollut yhtään oikeaa näytettä (pelkkiä digitaalisia nollia).
   if (r.len < SR * 0.3 || (!r.heard && !usedBackup)) {
     if (sec) sec.clips = sec.clips.filter(c => c !== r.clip);
-    if (S.entry.trans) delete S.entry.trans[r.id];
     if (wall > 1.5) dialog({ title: 'Mikrofonista ei tullut ääntä', body: 'Äänitys käynnistyi, mutta Safari ei antanut mikrofonin ääntä sivulle. Kokeile: sulje muut ääntä käyttävät sovellukset, lataa sivu uudelleen ja paina ● uudelleen. Jos käytät Koti-valikon kuvaketta, kokeile myös suoraan Safarissa.\n\nTekninen tieto: ääni ' + (AC ? AC.state : '-') + ' · varatallenne ' + (r.mr ? (r.mrParts.length + ' palaa') : 'ei tuettu') + ' · ' + Math.round(wall) + ' s' });
     else toast('Äänitys oli liian lyhyt eikä sitä tallennettu');
     if (S.dbOk) { DB.del('sources', r.id).catch(() => { }); DB.delChunks(r.id).catch(() => { }); }

@@ -62,6 +62,7 @@
       <div class="clock" aria-live="off">
         <div class="t" id="cT">0:00<small>,0</small></div>
         <div class="s" id="cS"></div>
+        <div class="s mic" id="cM"></div>
         <div class="meter" id="meter" hidden><i id="meterI"></i></div>
       </div>
     </div>
@@ -72,7 +73,6 @@
     </div>
   </footer>
 </div>
-<aside class="txp" id="txp" aria-label="Litterointi ja tekoäly"></aside>
 <input type="file" id="fVoice" accept="audio/*,.m4a,.mp3,.wav,.aac,.caf" hidden>
 <input type="file" id="fMusic" accept="audio/*,.m4a,.mp3,.wav,.aac" hidden>
 
@@ -88,14 +88,13 @@
 <script src="js/music-record.js"></script>
 <script src="js/import-export.js"></script>
 <script src="js/ui.js"></script>
-<script src="js/denoise.js"></script>
 <script src="js/ui-actions.js"></script>
 <script src="js/library.js"></script>
 <script src="js/export-dialog.js"></script>
-<script src="js/transcript-ai.js"></script>
 <script src="js/dialogs.js"></script>
 <script src="js/draw.js"></script>
 <script src="js/gestures.js"></script>
+<script src="js/mic-monitor.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

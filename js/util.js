@@ -7,6 +7,11 @@
 const BUCKET = 256;                       // näytettä / analyysikehys
 const HUES = ['#9fb4ff','#f4b39c','#93d6bb','#ecc878','#cba6f0','#82cbe3'];
 const MUXER_URL = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.js';
+// Asetukset (localStorage), virheet ohitetaan (esim. yksityinen selaus).
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } },
+  set(k, v) { try { if (v == null || v === '') localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } },
+};
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -66,8 +71,6 @@ const IC = {
   menu: '<path d="M4 7h16M4 12h16M4 17h10"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
   text: '<path d="M4 6h16M4 10h16M4 14h10M4 18h7"/>',
-  spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>',
-  denoise: '<path d="M3 15c1.5 0 1.5-3 3-3s1.5 3 3 3 1.5-3 3-3"/><path d="M17 4l1 2.6 2.6 1-2.6 1L17 11l-1-2.4-2.6-1 2.6-1z"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>',
   plug: '<path d="M11 5.5V3.8a1 1 0 0 1 2 0v1.7"/><path d="M10.5 5.5h3v6h-3z"/><path d="M10.5 7.6h3M10.5 9.5h3"/><path d="M9 11.5h6v5.5a1.2 1.2 0 0 1-1.2 1.2h-3.6A1.2 1.2 0 0 1 9 17z"/><path d="M12 18.2v3.6"/>',
   book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>',

@@ -8,9 +8,8 @@
 
 - Äänitys osioihin, USB-C-mikin automaattinen valinta ja oma mikrofonivalikko
 - Muokkaus: valinta, poisto, rajaus, jako, omaksi osioksi, kumoa / tee uudelleen
-- Taukojen ja kohinan poisto
+- Taukojen poisto
 - Taustamusiikki (tiedostosta tai ulkoisesta laitteesta), väistää puhetta automaattisesti
-- Litterointi äänittäessä, tekoälyn kommentti ja koonti (oma Anthropic API -avain)
 - Vienti WAV- (häviötön 24-bit) tai M4A-tiedostoksi
 - Kaikki tallentuu vain omalle laitteelle
 
