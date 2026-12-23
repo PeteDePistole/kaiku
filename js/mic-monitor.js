@@ -89,6 +89,14 @@ function monPaint() {
   if (b.title !== t) { b.title = t; b.setAttribute('aria-label', t + ' – valitse mikrofoni'); }
   renderMicLine();
 }
+// Äänityksen aikana sama mittari näyttää äänitettävän tason (REC.level).
+function recMicPaint() {
+  const b = $('#bMic'); if (!b) return;
+  const now = performance.now(), db = lin2db(REC.level || 0);
+  const silent = !!REC.dead || (!REC.heard && now - REC.t0 > 1500);
+  b.classList.add('live'); b.classList.toggle('sig', !silent && db > -50); b.classList.toggle('mute', silent);
+  b.style.setProperty('--lv', (silent ? 0 : clamp((db + 54) / 54, 0, 1)).toFixed(3));
+}
 function monToggle() {
   const on = !monPref(); LS.set('kaiku.mon', on ? '1' : '0');
   if (on) { MON.allowed = true; monSoon(0); } else monStop();

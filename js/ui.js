@@ -128,7 +128,6 @@ function renderTransport() {
   bp.disabled = S.recording || epDur() <= 0;
   const sec = S.recording ? S.entry.sections.find(s => s.id === REC.secId) : cur();
   $('#bRec').setAttribute('aria-label', S.recording ? 'Lopeta äänitys' : 'Aloita äänitys osioon ' + (sec ? sec.name : ''));
-  $('#meter').hidden = !S.recording;
   renderClock();
 }
 // Kellon alla: mikrofoni, jolla äänitetään tai äänitettäisiin.
@@ -157,8 +156,9 @@ function renderClock() {
     const sec = S.entry.sections.find(x => x.id === REC.secId);
     const inf = REC.info || {}, raw = !(inf.echoCancellation || inf.noiseSuppression || inf.autoGainControl);
     $('#cS').textContent = 'Äänitetään · ' + (sec ? sec.name : '') + ' · ' + String(Math.round(SR / 100) / 10).replace('.', ',') + ' kHz · 32-bit · ' + (raw ? 'raaka ääni' : 'käsitelty');
-    $('#meterI').style.width = clamp((lin2db(REC.level) + 54) / 54, 0, 1) * 100 + '%';
+    recMicPaint();
   } else {
+    monPaint();
     const T = epDur(), sec = cur();
     $('#cS').textContent = T > 0 ? `/ ${fmt(T)} · ${sec.name}` : '';
   }

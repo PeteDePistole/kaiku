@@ -130,7 +130,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:0;border-radiu
 .empty .arrow{color:var(--rec)}
 .toolbar{display:flex;align-items:center;gap:8px;flex:none;min-height:44px;overflow-x:auto;scrollbar-width:none}
 .toolbar::-webkit-scrollbar{display:none}
-.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tgrid{display:grid;grid-template-columns:1fr;gap:6px}
 .tgrid .btn{height:36px;width:100%;justify-content:flex-start;padding:0 11px;gap:6px;font-size:13.5px}
 .deck-r .toolbar{flex:0 1 auto;min-width:0}
 .deck-r .toolbar:has(.panel){flex:1}
@@ -167,15 +167,14 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:0;border-radiu
 .clock .s.mic span{overflow:hidden;text-overflow:ellipsis}
 .clock .s.mic.sig svg{color:var(--music);opacity:1}
 .clock .s.mic.mute{color:var(--rec)}
-.meter{height:3px;border-radius:2px;background:rgba(232,225,255,.1);margin:9px 0 0;width:150px;overflow:hidden}
-.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--music),var(--accent) 72%,var(--rec));transition:width .07s linear}
 .rec{position:relative;width:74px;height:74px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 2.5px rgba(255,93,80,.5);flex:none}
 .rec i{display:block;width:54px;height:54px;border-radius:50%;background:var(--rec);box-shadow:0 6px 26px rgba(255,93,80,.35);transition:width .25s cubic-bezier(.2,.8,.2,1),height .25s cubic-bezier(.2,.8,.2,1),border-radius .25s}
 .rec:active i{transform:scale(.95)}
 body.recording .rec i{width:26px;height:26px;border-radius:7px}
 body.rec-arming .rec i{width:26px;height:26px;border-radius:7px;opacity:.6}
 .rec{touch-action:none}
-body.recording #bMic,body.rec-arming #bMic{opacity:.4;pointer-events:none}
+body.recording #bMic{pointer-events:none}
+body.rec-arming #bMic{opacity:.4;pointer-events:none}
 /* mikkinapin tasomittari levossa */
 #bMic{position:relative;transition:color .15s}
 #bMic::after{content:"";position:absolute;left:9px;right:9px;bottom:4px;height:3px;border-radius:2px;background:linear-gradient(90deg,var(--music),var(--accent) 72%,var(--rec));clip-path:inset(0 calc(100% - var(--lv,0) * 100%) 0 0);opacity:0;transition:opacity .2s}
@@ -183,9 +182,12 @@ body.recording #bMic,body.rec-arming #bMic{opacity:.4;pointer-events:none}
 #bMic.live::before{content:"";position:absolute;left:9px;right:9px;bottom:4px;height:3px;border-radius:2px;background:rgba(232,225,255,.1)}
 #bMic.sig{color:var(--music)}
 #bMic.mute{color:var(--rec)}
-body.recording #bMic::after,body.recording #bMic::before{display:none}
 body.recording .rec::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid var(--rec);animation:halo 1.6s ease-out infinite;pointer-events:none}
 body.recording .clock .t{color:var(--rec)}
+/* äänityksen aikana: jatka uuteen osioon */
+#bRecSec{display:none;flex:none;height:40px;padding:0 14px;gap:6px;font-size:13.5px;white-space:nowrap}
+body.recording #bRecSec{display:inline-flex;align-items:center}
+@media (max-width:780px){#bRecSec{padding:0 11px}#bRecSec span{display:none}}
 body.recording .rail .sections,body.recording .rail .add-sec,body.recording .music,body.recording .toolbar,body.recording .deck-l .play,body.recording .sec-head .btn,body.recording .sec-head .icon-btn,body.recording .brand-row,body.recording .entry-title{opacity:.4;pointer-events:none}
 @keyframes halo{0%{transform:scale(.92);opacity:.7}100%{transform:scale(1.28);opacity:0}}
 @keyframes pulse{50%{opacity:.35}}

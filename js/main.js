@@ -44,6 +44,7 @@ function bindStatic() {
     else if (S.starting) S.stopPending = !S.stopPending;
     else startRec();
   };
+  $('#bRecSec').innerHTML = icon('plus', 18) + '<span>Uusi osio</span>'; $('#bRecSec').onclick = recSplit;
   const bRec = $('#bRec');
   // Kosketuksessa vain pointerup antaa sivulle käyttäjän luvan (mikrofoni, äänikonteksti). Pointer capture
   // varmistaa, että vapautus rekisteröidään, vaikka sormi liukuisi napin reunan yli.

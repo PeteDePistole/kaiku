@@ -113,7 +113,7 @@ async function startRec() {
   const sec = cur(), id = uid();
   Object.keys(REC).forEach(k => delete REC[k]);
   Object.assign(REC, {
-    stream, id, secId: sec.id, before: snap(), len: 0, parts: [], cur: new Float32Array(CHUNK()), curN: 0, idx: 0,
+    stream, id, secId: sec.id, firstSecId: sec.id, before: snap(), len: 0, parts: [], cur: new Float32Array(CHUNK()), curN: 0, idx: 0,
     bN: 0, bPk: 0, bSq: 0, gP: new GrowF(), gR: new GrowF(), level: 0, startLocal: secDur(sec),
     t0: performance.now(), mrParts: [], mr: null,
     info: (() => { try { return stream.getAudioTracks()[0].getSettings() || {}; } catch (e) { return {}; } })(),
@@ -259,6 +259,21 @@ function onData(f) {
   r.clip.out = r.len / SR; S.ver++;
 }
 function withTimeout(p, ms) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('aikakatkaisu')), ms))]); }
+// Äänityksen aikana: jatka samaa äänitystä uuteen osioon. Mikkiin ja kaappaukseen ei kosketa,
+// vaan nykyinen leike päätetään tähän ja uusi leike samasta lähteestä alkaa uudessa osiossa.
+function recSplit() {
+  const r = REC; if (!S.recording || r.stopping) return;
+  const t = r.len / SR; if (t - r.clip.in < 0.5) return;   // ei tyhjiä osioita (esim. tuplanapautus)
+  r.clip.out = t;
+  const prev = S.entry.sections.find(s => s.id === r.secId) || cur();
+  const ns = newSection((prev.hue + 1) % HUES.length);
+  insertAfter(prev, ns);
+  r.clip = { src: r.id, in: t, out: t }; ns.clips.push(r.clip);
+  (r.newSecs = r.newSecs || []).push(ns.id);
+  r.secId = ns.id; r.startLocal = 0; S.secId = ns.id; S.ver++;
+  recView(); renderAll();
+  toast('Äänitys jatkuu osioon ' + ns.name);
+}
 async function stopRec() {
   const r = REC; if (!S.recording || r.stopping) return;
   // 1) Pysäytä heti: painallus näkyy välittömästi, mikrofoni sammuu ja uusia näytteitä ei enää oteta.
@@ -308,7 +323,9 @@ async function stopRec() {
   const sec = S.entry.sections.find(x => x.id === r.secId);
   // Hylätään myös äänitys, jossa ei ollut yhtään oikeaa näytettä (pelkkiä digitaalisia nollia).
   if (r.len < SR * 0.3 || (!r.heard && !usedBackup)) {
-    if (sec) sec.clips = sec.clips.filter(c => c !== r.clip);
+    // Poista äänityksen kaikki leikkeet ja sen aikana luodut osiot.
+    for (const x of S.entry.sections) x.clips = x.clips.filter(c => c.src !== r.id);
+    if (r.newSecs) { S.entry.sections = S.entry.sections.filter(x => !r.newSecs.includes(x.id) || x.clips.length); if (!S.entry.sections.some(x => x.id === S.secId)) S.secId = r.firstSecId; }
     if (wall > 1.5) dialog({ title: 'Mikrofonista ei tullut ääntä', body: 'Äänitys käynnistyi, mutta Safari ei antanut mikrofonin ääntä sivulle. Kokeile: sulje muut ääntä käyttävät sovellukset, lataa sivu uudelleen ja paina ● uudelleen. Jos käytät Koti-valikon kuvaketta, kokeile myös suoraan Safarissa.\n\nTekninen tieto: ääni ' + (AC ? AC.state : '-') + ' · varatallenne ' + (r.mr ? (r.mrParts.length + ' palaa') : 'ei tuettu') + ' · ' + Math.round(wall) + ' s' });
     else toast('Äänitys oli liian lyhyt eikä sitä tallennettu');
     if (S.dbOk) { DB.del('sources', r.id).catch(() => { }); DB.delChunks(r.id).catch(() => { }); }
