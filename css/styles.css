@@ -273,6 +273,14 @@ body.recording .rail .sections,body.recording .rail .add-sec,body.recording .mus
   .only-narrow{display:grid!important}
   .clock{min-width:0}.clock .t{font-size:26px}.clock .s{max-width:150px}
   .transport{gap:8px;padding-left:14px;padding-right:14px}
+  /* Puhelin: kumoa/tee uudelleen ja työkalut omalle rivilleen nauhurin yläpuolelle, jotta kaikki mahtuu näytölle. */
+  .transport{grid-template-columns:minmax(0,1fr);padding-top:8px}
+  .deck-r{grid-row:1;justify-content:flex-start}
+  .deck-r #bRedo{margin-right:auto}
+  .deck-r .toolbar{flex:0 1 auto}
+  .deck-l{grid-row:2;gap:10px;min-width:0}
+  .play{width:54px;height:54px;flex:none}.rec{width:66px;height:66px}.rec i{width:48px;height:48px}
+  .clock{flex:1 1 auto;min-width:0;margin-left:2px}.clock .s{max-width:none}
   .btn .lbl-wide{display:none}
   .toolbar .hint{display:none}
 }
